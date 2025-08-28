@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>專案儀表板｜新水1・水3・水6</title>
+  <!-- Tailwind CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- React CDN -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <!-- 字體（可選） -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Noto Sans TC', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji"; }
+  </style>
+</head>
+<body class="bg-white">
+  <div id="root"></div>
+
+  <script type="text/javascript">
+    const { useMemo, useState } = React;
+
+    // ====== 狀態選項 ======
+    const STATUS_OPTIONS = [
+      { key: 'todo', label: '待處理', tone: 'bg-gray-100 text-gray-700' },
+      { key: 'in_progress', label: '處理中', tone: 'bg-amber-100 text-amber-800' },
+      { key: 'waiting_ext', label: '待對方回覆', tone: 'bg-blue-100 text-blue-800' },
+      { key: 'review', label: '內部審核中', tone: 'bg-purple-100 text-purple-800' },
+      { key: 'done', label: '已完成', tone: 'bg-emerald-100 text-emerald-800' },
+    ];
+
+    function statusToStep(status) {
+      switch (status) {
+        case 'todo': return '起案';
+        case 'in_progress': return '對外溝通';
+        case 'waiting_ext': return '待回覆/執行';
+        case 'review': return '內部審核';
+        case 'done': return '完成';
+        default: return '起案';
+      }
+    }
+
+    function rocToGreg(roc) {
+      if (!roc) return null;
+      const m = String(roc).match(/^(\d{3})(\d{2})(\d{2})$/);
+      if (!m) return { roc, greg: '格式不符' };
+      const year = 1911 + parseInt(m[1], 10);
+      const month = parseInt(m[2], 10);
+      const day = parseInt(m[3], 10);
+      const mm = String(month).padStart(2, '0');
+      const dd = String(day).padStart(2, '0');
+      return { roc, greg: `${year}-${mm}-${dd}` };
+    }
+
+    // ====== 初始資料 ======
+    const INITIAL_DATA = {
+      projects: [
+        {
+          id: 'xinshui1',
+          name: '新水1',
+          items: [
+            {
+              id: 'xs1-1',
+              title: '久禾 FeMS 請款單',
+              status: 'waiting_ext',
+              owners: ['歐陽先生', '久禾'],
+              confirmedBy: [],
+              dueRoc: null,
+              note: '對方很忙，可能星期五或下週才會傳；若未傳再提醒。',
+              evidenceLinks: [],
+            },
+            {
+              id: 'xs1-2',
+              title: '租船相關文件',
+              status: 'in_progress',
+              owners: ['各中心', '主計'],
+              confirmedBy: ['草擬完成（內部）'],
+              dueRoc: null,
+              note: '文件已草擬，先給各中心預覽並預備提供資料；已詢問主計，主計表示待文簽出來後再給意見。',
+              evidenceLinks: [],
+            },
+            {
+              id: 'xs1-3',
+              title: '垃圾處理計畫 + 能源（IAPP/IEE 相關）',
+              status: 'waiting_ext',
+              owners: ['專管', '監造', '船廠', '歐陽先生'],
+              confirmedBy: ['已發 e-mail 告知船廠'],
+              dueRoc: '1140926',
+              note: '協商是否可由專管/監造遠距確認設備位置後代擬供船廠核；對方回覆仍以 114/09/26 提交為準。',
+              evidenceLinks: [ { label: '對船廠說明信（e-mail）', href: '#' } ],
+            },
+          ],
+        },
+        {
+          id: 'shui3',
+          name: '水3',
+          items: [
+            {
+              id: 's3-1',
+              title: '水三保固順延',
+              status: 'review',
+              owners: ['秘書室'],
+              confirmedBy: ['水3 便簽已完成'],
+              dueRoc: null,
+              note: '已送秘書室審閱，便簽完成。',
+              evidenceLinks: [],
+            },
+          ],
+        },
+        {
+          id: 'shui6',
+          name: '水6',
+          items: [
+            {
+              id: 's6-1',
+              title: '林員電子郵件騷擾知洋（公文/簽）',
+              status: 'review',
+              owners: ['林員'],
+              confirmedBy: [],
+              dueRoc: null,
+              note: '待林員明日簽核。',
+              evidenceLinks: [],
+            },
+            {
+              id: 's6-2',
+              title: '水6 保養設備（急辦）',
+              status: 'in_progress',
+              owners: ['水6 船員', '水3 輪機'],
+              confirmedBy: ['文存完成', '已發 e-mail 通知立即保養'],
+              dueRoc: null,
+              note: '水3 輪機需熟讀手冊後執行保養。',
+              evidenceLinks: [ { label: '通知 e-mail', href: '#' }, { label: '保養手冊（內部）', href: '#' } ],
+            },
+            {
+              id: 's6-3a',
+              title: '水6 保固 1–52 項（專管要求補件）',
+              status: 'review',
+              owners: ['秘書室', '東部'],
+              confirmedBy: ['東部會議已完成'],
+              dueRoc: '1140831',
+              note: '專管來函指我們提供資料不足；目前公文在秘書室。因東部常遺失文件，已另行 e-mail 請東部提供 26 項依據，並請於 114/08/31 前回覆。',
+              evidenceLinks: [ { label: '專管來函', href: '#' }, { label: '致東部催辦 e-mail', href: '#' } ],
+            },
+            {
+              id: 's6-3b',
+              title: '催船廠提供 53–98 項保固認定',
+              status: 'review',
+              owners: ['副座', '主秘', '訊拓', '船廠'],
+              confirmedBy: ['已以 e-mail 催辦'],
+              dueRoc: null,
+              note: '目前文件至副座，回閱主秘；並已向訊拓及船廠催促提交統整。',
+              evidenceLinks: [ { label: '催辦 e-mail（對船廠/訊拓）', href: '#' } ],
+            },
+          ],
+        },
+      ],
+    };
+
+    // ====== UI 元件 ======
+    function StatusBadge({ status }) {
+      const def = STATUS_OPTIONS.find(s => s.key === status) || STATUS_OPTIONS[0];
+      return React.createElement(
+        'span',
+        { className: `inline-flex items-center gap-1 px-2 py-1 text-xs rounded-full ${def.tone}` },
+        def.label
+      );
+    }
+
+    function FlowViz({ current }) {
+      const steps = ['起案', '草擬', '內部審核', '對外溝通', '待回覆/執行', '完成'];
+      const idx = steps.indexOf(current);
+      return (
+        React.createElement('div', { className: 'w-full' },
+          React.createElement('div', { className: 'flex items-center justify-between gap-2' },
+            steps.map((s, i) => (
+              React.createElement('div', { className: 'flex-1', key: s },
+                React.createElement('div', { className: `h-2 rounded-full ${i <= idx ? 'bg-emerald-500' : 'bg-gray-200'}` }),
+                React.createElement('div', { className: 'mt-2 flex items-center gap-2' },
+                  React.createElement('div', { className: `h-6 w-6 rounded-full flex items-center justify-center text-white ${i <= idx ? 'bg-emerald-500' : 'bg-gray-300'}` },
+                    i < idx ? '✓' : i === idx ? '•' : ''
+                  ),
+                  React.createElement('span', { className: `text-sm ${i === idx ? 'font-semibold' : 'text-gray-600'}` }, s)
+                )
+              )
+            ))
+          )
+        )
+      );
+    }
+
+    function ItemCard({ projectName, item, onUpdate }) {
+      const [open, setOpen] = useState(true);
+      const step = statusToStep(item.status);
+      const due = rocToGreg(item.dueRoc);
+
+      return (
+        React.createElement('div', { className: 'border rounded-xl shadow-sm border-gray-200' },
+          React.createElement('div', { className: 'p-4 md:p-5 border-b bg-white rounded-t-xl' },
+            React.createElement('div', { className: 'flex items-start justify-between gap-4' },
+              React.createElement('div', null,
+                React.createElement('div', { className: 'text-base font-semibold leading-6 flex items-center gap-2' },
+                  React.createElement('span', { className: 'px-2 py-1 text-xs rounded-md bg-gray-50' }, projectName),
+                  item.title
+                ),
+                React.createElement('div', { className: 'mt-2 flex flex-wrap items-center gap-2' },
+                  React.createElement(StatusBadge, { status: item.status }),
+                  due ? React.createElement('span', { className: 'inline-flex items-center gap-1 px-2 py-1 text-xs rounded-md bg-gray-100' }, `到期：民國 ${due.roc}（西元 ${due.greg}）`) : null,
+                  (item.confirmedBy || []).map((c, i) => React.createElement('span', { key: i, className: 'inline-flex items-center gap-1 px-2 py-1 text-xs rounded-md border border-emerald-300 text-emerald-700' }, `已確認：${c}`))
+                )
+              ),
+              React.createElement('button', { className: 'h-8 px-2 text-gray-600', onClick: () => setOpen(!open) }, open ? '▾' : '▸')
+            )
+          ),
+          open && React.createElement('div', { className: 'p-4 md:p-6 bg-white rounded-b-xl' },
+            React.createElement('div', { className: 'grid grid-cols-1 md:grid-cols-3 gap-6' },
+              React.createElement('div', { className: 'md:col-span-2 space-y-4' },
+                React.createElement('div', null,
+                  React.createElement('div', { className: 'text-sm text-gray-500 mb-1' }, '說明'),
+                  React.createElement('textarea', {
+                    className: 'w-full border rounded-lg min-h-[88px] p-3',
+                    value: item.note,
+                    onChange: (e) => onUpdate({ note: e.target.value })
+                  })
+                ),
+                React.createElement('div', { className: 'flex flex-wrap items-center gap-2' },
+                  React.createElement('div', { className: 'text-sm text-gray-500' }, '負責/相關單位：'),
+                  (item.owners || []).map((o, i) => React.createElement('span', { key: i, className: 'inline-flex items-center gap-1 px-2 py-1 text-xs rounded-md border border-sky-200 text-sky-800 bg-sky-50' }, o))
+                ),
+                React.createElement('div', { className: 'flex flex-wrap items-center gap-2' },
+                  React.createElement('div', { className: 'text-sm text-gray-500' }, '佐證/附件：'),
+                  (item.evidenceLinks && item.evidenceLinks.length)
+                    ? item.evidenceLinks.map((l, i) => React.createElement('a', { key: i, href: l.href, className: 'inline-flex items-center gap-1 text-sm underline hover:no-underline' }, l.label))
+                    : React.createElement('span', { className: 'text-sm text-gray-400' }, '—')
+                )
+              ),
+              React.createElement('div', { className: 'space-y-3' },
+                React.createElement('div', null,
+                  React.createElement('div', { className: 'text-sm text-gray-500 mb-1' }, '目前階段'),
+                  React.createElement(FlowViz, { current: step })
+                ),
+                React.createElement('div', { className: 'space-y-2' },
+                  React.createElement('div', { className: 'text-sm text-gray-500' }, '快速更新'),
+                  React.createElement('div', { className: 'flex flex-wrap gap-2' },
+                    STATUS_OPTIONS.map(opt => (
+                      React.createElement('button', {
+                        key: opt.key,
+                        className: `px-3 py-1.5 rounded-lg text-sm border ${item.status === opt.key ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-700 border-gray-300'}`,
+                        onClick: () => onUpdate({ status: opt.key })
+                      }, opt.label)
+                    ))
+                  ),
+                  React.createElement('div', { className: 'flex items-center gap-2' },
+                    React.createElement('input', {
+                      className: 'border rounded-lg px-3 py-1.5 w-full',
+                      placeholder: '民國日期（如 1140926）',
+                      value: item.dueRoc || '',
+                      onChange: (e) => onUpdate({ dueRoc: e.target.value || null })
+                    }),
+                    React.createElement('span', { className: 'text-xs px-2 py-1 rounded-md bg-gray-100' }, '自動換算西元')
+                  )
+                )
+              )
+            )
+          )
+        )
+      );
+    }
+
+    function App() {
+      const [query, setQuery] = useState('');
+      const [data, setData] = useState(INITIAL_DATA);
+      const allItems = useMemo(() => data.projects.flatMap(p => p.items.map(it => ({ ...it, projectId: p.id, projectName: p.name }))), [data]);
+
+      const filtered = useMemo(() => {
+        if (!query.trim()) return allItems;
+        return allItems.filter(it =>
+          [it.title, it.projectName, it.note, ...(it.owners || []), ...(it.confirmedBy || [])]
+            .join('\n')
+            .toLowerCase()
+            .includes(query.toLowerCase())
+        );
+      }, [allItems, query]);
+
+      function patchItem(id, patch) {
+        setData(prev => ({
+          projects: prev.projects.map(p => ({
+            ...p,
+            items: p.items.map(it => (it.id === id ? { ...it, ...patch } : it)),
+          })),
+        }));
+      }
+
+      return (
+        React.createElement('div', { className: 'p-6 md:p-10 max-w-6xl mx-auto' },
+          React.createElement('div', { className: 'mb-6' },
+            React.createElement('h1', { className: 'text-2xl md:text-3xl font-bold tracking-tight' }, '專案儀表板｜新水1・水3・水6'),
+            React.createElement('p', { className: 'text-sm text-gray-600 mt-2' }, '點選任一項目可查看「目前狀態、已確認單位、說明、附件」；右側顯示進度流向（起案→完成）。此頁為單檔 index.html，可直接丟 GitHub Pages。')
+          ),
+          React.createElement('div', { className: 'mb-4 flex items-center gap-3' },
+            React.createElement('input', {
+              className: 'border rounded-lg px-3 py-2 w-full',
+              placeholder: '搜尋：輸入關鍵字、單位、項目名稱…',
+              value: query,
+              onChange: (e) => setQuery(e.target.value)
+            }),
+            React.createElement('span', { className: 'text-gray-700 text-sm border rounded-md px-2 py-1' }, `目前共 ${filtered.length} 項`)
+          ),
+          React.createElement('div', { className: 'grid grid-cols-1 gap-4' },
+            filtered.map(it => React.createElement(ItemCard, {
+              key: it.id,
+              projectName: it.projectName,
+              item: it,
+              onUpdate: (patch) => patchItem(it.id, patch),
+            }))
+          ),
+          React.createElement('footer', { className: 'mt-10 text-xs text-gray-500' }, '提示：民國→西元僅為簡易換算（+1911）。實際截止日仍以正式文簽為準。')
+        )
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App));
+  </script>
+</body>
+</html>
